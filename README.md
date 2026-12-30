@@ -1,5 +1,7 @@
 # Hold Short: causal delay alerts for JFK, EWR and LGA
 
+[![Tests](https://github.com/anshawasthisys/hold-short-alerts/actions/workflows/tests.yml/badge.svg)](https://github.com/anshawasthisys/hold-short-alerts/actions/workflows/tests.yml)
+
 SkyBridge needs one decision per airport-hour: should extra ground crews be sent for the departure hour starting at `t`? This repository reproduces the original 100%-accurate notebook, audits why that result is an artefact, and rebuilds the pipeline using only information available before each hour starts.
 
 The corrected out-of-time result is **F2 = 0.6898** at the 30% monthly alert budget, not 1.0000. The full audit is in [`AUDIT.md`](AUDIT.md); the executable evidence and saved outputs are in [`notebook.ipynb`](notebook.ipynb).
@@ -27,6 +29,7 @@ The original score was produced by fitting one copy of every case and scoring it
 ├── README.md             # this file
 ├── AI_USE.md             # AI assistance and verification
 ├── requirements.txt      # pinned Python dependencies
+├── .github/workflows/    # GitHub Actions test workflow
 ├── roster.csv            # input: schedule / airport-hour table
 ├── messages.csv          # input: message snapshots
 ├── outcomes.csv          # input: archive labels only
@@ -82,6 +85,8 @@ Run the independent output checks:
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+The same command runs in GitHub Actions on every push and pull request via [`.github/workflows/tests.yml`](.github/workflows/tests.yml); the badge at the top shows the current result.
 
 The seven tests re-check the monthly alert cap, case/airport-hour uniqueness, partition separation, labels, the reported F2, and that every submitted snapshot was actually the latest message with both clocks strictly before its case start (checked directly against `messages.csv`).
 
