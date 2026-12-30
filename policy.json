@@ -1,0 +1,337 @@
+{
+  "policy_version": "1.0.0",
+  "name": "hold-short-causal-hgb-top30-monthly",
+  "objective": "Catch as many delayed airport-hours as possible under a 30% alert budget; report F2.",
+  "validation_period": "calendar month",
+  "snapshot_rule": {
+    "selection": "For each case, keep messages with issued_utc < case_start_utc AND received_utc < case_start_utc.",
+    "ordering": "Latest issued_utc; ties broken by latest received_utc; exact retry rows deduplicated.",
+    "backfill": "Never backfill missing fields from another snapshot.",
+    "missing_snapshot": "Left join; all snapshot fields remain missing and has_snapshot=0.",
+    "delay_sentinel": "Values below -120 in delay fields and pressure are set to missing; other negative delays are valid."
+  },
+  "budget": {
+    "fraction_per_validation_period": 0.3,
+    "rounding": "floor(fraction * n_airport_hours_in_month)",
+    "alert_rule": "Within each calendar month, sort risk_score descending, tie-break by case_id ascending, alert the first floor(0.30*n).",
+    "decision_uses_labels": false
+  },
+  "data": {
+    "train_partition": "archive",
+    "train_months": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "train_rows": 14801,
+    "live_rows": 3002,
+    "live_months": [
+      11,
+      12
+    ]
+  },
+  "features": {
+    "numeric": [
+      "flights_scheduled",
+      "n_carriers",
+      "n_destinations",
+      "flights_scheduled_prev_hour",
+      "flights_scheduled_next_hour",
+      "flights_scheduled_today",
+      "regional_jet_share",
+      "long_flight_share",
+      "distance_miles",
+      "is_us_holiday",
+      "is_weekend",
+      "delay_last_1h",
+      "delay_last_3h",
+      "delay_last_24h",
+      "delay_last_7d",
+      "late_share_last_3h",
+      "max_delay_last_3h",
+      "other_airports_delay_last_3h",
+      "departures_last_3h",
+      "flights_overdue",
+      "pressure",
+      "next_minus_now",
+      "flights_per_carrier",
+      "overdue_per_departure",
+      "overdue_per_scheduled",
+      "pressure_minus_delay1h",
+      "pressure_minus_delay3h",
+      "delay_accel_1h_vs_3h",
+      "max_over_mean_3h",
+      "month_sin",
+      "month_cos",
+      "hour_sin",
+      "hour_cos",
+      "dow_sin",
+      "dow_cos",
+      "has_snapshot",
+      "miss_flights_scheduled",
+      "miss_delay_last_1h",
+      "miss_late_share_last_3h",
+      "miss_flights_overdue",
+      "miss_next_minus_now",
+      "miss_flights_per_carrier",
+      "miss_overdue_per_departure",
+      "miss_overdue_per_scheduled",
+      "miss_pressure_minus_delay1h",
+      "miss_delay_accel_1h_vs_3h"
+    ],
+    "categorical": [
+      "airport"
+    ],
+    "excluded": [
+      "case_id",
+      "timestamp_local",
+      "start_utc",
+      "issued_utc",
+      "received_utc",
+      "snapshot_age_min",
+      "partition",
+      "delayed",
+      "distance",
+      "distance_unit"
+    ]
+  },
+  "model": {
+    "kind": "hgb",
+    "params": {
+      "learning_rate": 0.03,
+      "max_iter": 400,
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 30,
+      "l2_regularization": 0.0
+    },
+    "preprocessing": "median SimpleImputer (fit on training fold), one-hot airport; gradient boosting needs no scaling",
+    "random_state": 2013
+  },
+  "validation": {
+    "scheme": "nested rolling-origin by calendar month; outer May-October, inner April-(v-1) within each training window",
+    "outer_folds": [
+      {
+        "validation_month": 5,
+        "train_months": "1-4",
+        "selected_config": "HGB lr=.03, 400 it"
+      },
+      {
+        "validation_month": 6,
+        "train_months": "1-5",
+        "selected_config": "HGB lr=.03, 400 it"
+      },
+      {
+        "validation_month": 7,
+        "train_months": "1-6",
+        "selected_config": "HGB lr=.03, 400 it"
+      },
+      {
+        "validation_month": 8,
+        "train_months": "1-7",
+        "selected_config": "HGB lr=.03, 400 it"
+      },
+      {
+        "validation_month": 9,
+        "train_months": "1-8",
+        "selected_config": "HGB lr=.03, 400 it"
+      },
+      {
+        "validation_month": 10,
+        "train_months": "1-9",
+        "selected_config": "HGB lr=.03, 400 it"
+      }
+    ],
+    "pooled": {
+      "n": 9214,
+      "pos": 2573,
+      "alerts": 2762,
+      "alert_share": 0.2997612329064467,
+      "tp": 1801,
+      "fp": 961,
+      "fn": 772,
+      "tn": 5680,
+      "precision": 0.6520637219406228,
+      "recall": 0.6999611348620287,
+      "f2": 0.6898268729891222,
+      "ap": 0.8435236503854648
+    },
+    "by_month": [
+      {
+        "month": 5,
+        "n": 1557,
+        "pos": 463,
+        "alerts": 467,
+        "alert_share": 0.2999357739242132,
+        "tp": 341,
+        "fp": 126,
+        "fn": 122,
+        "tn": 968,
+        "precision": 0.7301927194860813,
+        "recall": 0.7365010799136069,
+        "f2": 0.7352307028891764,
+        "ap": 0.8208214998018751,
+        "alert_cap": 467
+      },
+      {
+        "month": 6,
+        "n": 1516,
+        "pos": 601,
+        "alerts": 454,
+        "alert_share": 0.2994722955145119,
+        "tp": 407,
+        "fp": 47,
+        "fn": 194,
+        "tn": 868,
+        "precision": 0.8964757709251101,
+        "recall": 0.6772046589018302,
+        "f2": 0.712036389083275,
+        "ap": 0.8922449015828935,
+        "alert_cap": 454
+      },
+      {
+        "month": 7,
+        "n": 1568,
+        "pos": 711,
+        "alerts": 470,
+        "alert_share": 0.2997448979591837,
+        "tp": 434,
+        "fp": 36,
+        "fn": 277,
+        "tn": 821,
+        "precision": 0.9234042553191489,
+        "recall": 0.6104078762306611,
+        "f2": 0.6547978273989137,
+        "ap": 0.9032122431097525,
+        "alert_cap": 470
+      },
+      {
+        "month": 8,
+        "n": 1545,
+        "pos": 406,
+        "alerts": 463,
+        "alert_share": 0.29967637540453074,
+        "tp": 295,
+        "fp": 168,
+        "fn": 111,
+        "tn": 971,
+        "precision": 0.6371490280777538,
+        "recall": 0.7266009852216748,
+        "f2": 0.706756109247724,
+        "ap": 0.7882455203035234,
+        "alert_cap": 463
+      },
+      {
+        "month": 9,
+        "n": 1491,
+        "pos": 188,
+        "alerts": 447,
+        "alert_share": 0.29979879275653926,
+        "tp": 158,
+        "fp": 289,
+        "fn": 30,
+        "tn": 1014,
+        "precision": 0.3534675615212528,
+        "recall": 0.8404255319148937,
+        "f2": 0.658882402001668,
+        "ap": 0.7016418629899637,
+        "alert_cap": 447
+      },
+      {
+        "month": 10,
+        "n": 1537,
+        "pos": 204,
+        "alerts": 461,
+        "alert_share": 0.2999349381912817,
+        "tp": 166,
+        "fp": 295,
+        "fn": 38,
+        "tn": 1038,
+        "precision": 0.3600867678958785,
+        "recall": 0.8137254901960784,
+        "f2": 0.6499608457321848,
+        "ap": 0.7282636319418402,
+        "alert_cap": 461
+      }
+    ],
+    "logistic_baseline": {
+      "n": 9214,
+      "pos": 2573,
+      "alerts": 2762,
+      "alert_share": 0.2997612329064467,
+      "tp": 1777,
+      "fp": 985,
+      "fn": 796,
+      "tn": 5656,
+      "precision": 0.6433743664011585,
+      "recall": 0.6906335017489312,
+      "f2": 0.6806342883407385,
+      "ap": 0.8357955852512053
+    }
+  },
+  "final_selection": [
+    {
+      "name": "HGB lr=.03, 400 it",
+      "mean_f2": 0.6900158040406105,
+      "pooled_f2": 0.6932527301092044,
+      "ap": 0.8389330141047688,
+      "inner_months": 7
+    },
+    {
+      "name": "HGB lr=.06, 400 it",
+      "mean_f2": 0.6885197586308376,
+      "pooled_f2": 0.6909776391055642,
+      "ap": 0.8338984514782495,
+      "inner_months": 7
+    },
+    {
+      "name": "HGB lr=.03, 200 it",
+      "mean_f2": 0.6876037487312375,
+      "pooled_f2": 0.6906526261050442,
+      "ap": 0.8401363873259383,
+      "inner_months": 7
+    },
+    {
+      "name": "HGB lr=.06, 200 it",
+      "mean_f2": 0.6865873335029845,
+      "pooled_f2": 0.6896775871034841,
+      "ap": 0.8379056928422871,
+      "inner_months": 7
+    },
+    {
+      "name": "logistic C=0.2",
+      "mean_f2": 0.6768433908583911,
+      "pooled_f2": 0.6828523140925638,
+      "ap": 0.8322093677302176,
+      "inner_months": 7
+    }
+  ],
+  "final_predictions": [
+    {
+      "month": 11,
+      "n": 1480,
+      "alerts": 444,
+      "alert_share": 0.3,
+      "mean_risk": 0.1530994078429563,
+      "min_risk": 0.004758907136696553,
+      "max_risk": 0.9899770634782967,
+      "cap": 444
+    },
+    {
+      "month": 12,
+      "n": 1522,
+      "alerts": 456,
+      "alert_share": 0.2996057818659658,
+      "mean_risk": 0.39010908810518513,
+      "min_risk": 0.010256260352547755,
+      "max_risk": 0.9979693202558858,
+      "cap": 456
+    }
+  ]
+}
